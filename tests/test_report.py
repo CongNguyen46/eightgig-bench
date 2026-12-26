@@ -283,3 +283,32 @@ def test_engine_interventions_are_counted(root):
 def test_engine_without_markers_says_nothing_about_them(root):
     save(root, "bonsai-2.5")
     assert "engine stopped repetition in" not in table(root)
+
+
+FERMION_LINE = "[neutrino-2] RTX 5060: the experts of {} of 24 layers stay in system memory to fit GPU memory (same output, slower decode)."
+
+
+def sessions(*starts):
+    return [{"real_context": ctx, "startup_log": log} for ctx, log in starts]
+
+
+def test_part_of_the_model_in_normal_ram_is_shown(root):
+    save(root, sessions=sessions((32768, ["loading", FERMION_LINE.format(2)])))
+    assert "- Neutrino-2: the engine kept the experts of 2 of 24 layers in normal RAM to fit the card." in table(root)
+
+
+def test_highest_number_of_layers_in_normal_ram_is_shown(root):
+    starts = (32768, [FERMION_LINE.format(2)]), (32768, [FERMION_LINE.format(3)]), (16384, [FERMION_LINE.format(9)])
+    save(root, sessions=sessions(*starts))  # the last start was at a context the result does not use
+    assert "the experts of up to 3 of 24 layers in normal RAM" in table(root)
+
+
+def test_layers_llama_cpp_left_in_normal_ram_are_shown(root):
+    save(root, "bonsai-2.5", sessions=sessions((32768, ["load_tensors: offloaded 40/65 layers to GPU"])))
+    assert "- Bonsai 2.5 27B: the engine kept 25 of 65 layers in normal RAM to fit the card." in table(root)
+
+
+@pytest.mark.parametrize("log", [["load_tensors: offloaded 65/65 layers to GPU"], ["ready"], []])
+def test_whole_model_on_the_card_needs_no_note(root, log):
+    save(root, "bonsai-2.5", sessions=sessions((32768, log)))
+    assert "in normal RAM to fit" not in table(root)

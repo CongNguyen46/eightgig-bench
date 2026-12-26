@@ -22,6 +22,7 @@ from .locks import ModelLock
 READY_S = 600
 STOP_S = 30
 NOTE = "engine.json"
+STARTUP_LINES = 500
 PERSONAL_SETTINGS = ("FERMION_", "COLLIDER_", "LLAMA_", "GGML_")
 
 
@@ -51,6 +52,7 @@ class EngineInfo:
     reported_cache: str | None
     command: list[str]
     load_s: float
+    startup_log: list[str]
 
 
 class Engine(Protocol):
@@ -84,7 +86,7 @@ class ServerEngine:
 
     def full_env(self) -> dict[str, str]:
         inherited = {k: v for k, v in os.environ.items() if not k.upper().startswith(PERSONAL_SETTINGS)}
-        return inherited | {"PYTHONUTF8": "1"} | self.env
+        return inherited | {"PYTHONUTF8": "1", "PYTHONUNBUFFERED": "1"} | self.env
 
     def start(self, ctx: int, ready_s: float = READY_S) -> EngineInfo:
         self.stop()
@@ -114,7 +116,9 @@ class ServerEngine:
         except BaseException:
             self.stop()
             raise
-        return EngineInfo(base_url, reported_ctx, cache, command, time.perf_counter() - began)
+        load_s = time.perf_counter() - began
+        startup_log = log_path.read_text(encoding="utf-8", errors="replace").splitlines()[:STARTUP_LINES]
+        return EngineInfo(base_url, reported_ctx, cache, command, load_s, startup_log)
 
     def _wait(self, base_url: str, deadline: float, log_path: Path) -> None:
         while True:

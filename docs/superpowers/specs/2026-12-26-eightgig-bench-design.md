@@ -1,6 +1,6 @@
 # eightgig-bench v1 design
 
-Status: **draft, waiting for the owner's approval. No code exists yet.**
+Status: **approved by the owner on 2026-12-26.**
 Date: 2026-12-26
 
 This document contains no benchmark results of ours. Numbers are marked as vendor claims, other people's
@@ -87,7 +87,7 @@ The reader is an 8GB owner choosing what to download (our reading of the brief, 
 | SHA-256 | `6829da9862772172c0b299a882e1529d4fbdf615f32700a428912c63bdeac7be` | `929560ec9d37cf3cadd4b00cc87b51c570082a628dd830b4692dc0b2ed18dbbe` |
 | Hugging Face revision | `8b242b071c7ff77d34a57c42deb4450d36ce7c27` | `28a7093cc25bc151cc2b284c5570f12ce343fdcf` |
 | Engine | `fermion-research` 0.3.37, Python 3.12 Windows wheel | PrismML llama.cpp fork, `prism-b12397-30256a2`, Windows CUDA 13.3 x64 build |
-| Engine SHA-256 | `398db5f7271fece9c2192f3a404af1753aa74c41b4f6a3652a10d4efeaf353c3` | Main zip: compute at implementation. Runtime zip: `1462a050eb4c684921ba51dcc4cc488a036674c3e73e9945ee705b854808d03e` |
+| Engine SHA-256 | `398db5f7271fece9c2192f3a404af1753aa74c41b4f6a3652a10d4efeaf353c3` | Main zip: `204a94955d4c2b00248f5dc404556a0c83b879184d7ec5238b9e30706cd24eb0`. Runtime zip: `1462a050eb4c684921ba51dcc4cc488a036674c3e73e9945ee705b854808d03e` |
 
 `locks/models.toml` holds all of this, plus the PyTorch CUDA 12.8 build for Fermion (its documentation asks for that
 on RTX 50 cards) and every Python package hash. The runner refuses to start if a hash differs. The versions are frozen
@@ -226,8 +226,9 @@ passes, the full run starts without asking.
 - **Connection lost or engine crash:** restart the engine and retry that question once. If it fails again, it is
   recorded as an engine failure and counted as not correct. All restarts are shown.
 - **Fit check.** Each model gets one of three published outcomes at 32K:
-  - *fits*: runs the 26K trial prompt with no spill into normal RAM (or "spill not measured");
-  - *spills*: runs, but uses normal RAM. It continues at 32K and the slowdown is part of the result;
+  - *fits*: runs the 26K trial prompt with no more than 512 MiB in normal RAM (or "spill not
+    measured"). A small amount is normal, and the raw peak is always published;
+  - *spills*: runs, but uses more than 512 MiB of normal RAM. It continues at 32K and the slowdown is part of the result;
   - *does not fit*: fails to start, or runs out of memory in the trial. The runner tries 16K once. The main questions
     then run at 16K, and the table says so. If 16K also fails, the row reads "does not run".
 - **Different context sizes:** the two models are still compared on the 300 main questions, because all of them fit at
@@ -294,9 +295,9 @@ long a run takes. Only the trial on the PC shows that.
 
 Item 1 can be finished in the cloud session. Items 2 and 3 need the PC.
 
-## 13. Calls made in this document, open to correction
+## 13. Calls made in this document
 
-Our proposals, not decisions the owner has made: the 196/104 split, the settings in section 5, the exact versions, no
+Proposed by us and accepted with the design: the 196/104 split, the settings in section 5, the exact versions, no
 speculative decoding, `medium` reasoning effort, the 16K fallback, the
 repetition rule, uv, MIT for our code, and leaving Majorana-1 for later.
 

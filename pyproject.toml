@@ -1,0 +1,23 @@
+[project]
+name = "eightgig-bench"
+version = "1.0.0"
+description = "Independent scores for tiny-quant language models on one 8GB graphics card"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = "==3.12.*"
+dependencies = ["httpx>=0.28,<1", "nvidia-ml-py>=13", "psutil>=7"]
+
+[project.scripts]
+eightgig-bench = "eightgig_bench.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=9"]
+build = ["pyarrow>=20", "tokenizers>=0.20,<1.0"]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -110,9 +110,9 @@ class Monitor:
                     used = self._reader.used_bytes()
                     shared = None
                     if time.monotonic() >= next_shared:
-                        next_shared = time.monotonic() + self._shared_every
-                        pids = self._pids()
-                        shared = self._reader.shared_bytes(pids) if pids else None
+                        if pids := self._pids():
+                            next_shared = time.monotonic() + self._shared_every
+                            shared = self._reader.shared_bytes(pids)
                     self._record(f, used, shared)
                 except Exception:  # noqa: BLE001  one bad reading must not end an overnight run
                     self.errors += 1

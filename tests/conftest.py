@@ -35,3 +35,22 @@ def fake_engine(tmp_path):
     for process in running:
         process.kill()
         process.wait()
+
+
+@pytest.fixture
+def git_repo(tmp_path):
+    """A small repo with one commit tagged v1-freeze."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+
+    def git(*args):
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+        subprocess.run(["git", *identity, *args], cwd=repo, check=True, capture_output=True)
+
+    git("init", "-q")
+    (repo / "code.py").write_text("x = 1\n", encoding="utf-8")
+    (repo / "README.md").write_text("hello\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-q", "-m", "first")
+    git("tag", "v1-freeze")
+    return repo, git

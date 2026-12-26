@@ -113,9 +113,10 @@ class ServerEngine:
     @property
     def pids(self) -> list[int]:
         """The engine and everything it started, including children that outlived it."""
-        if self.process is not None:
+        process = self.process  # the monitor thread may ask while stop() runs
+        if process is not None:
             try:
-                parent = psutil.Process(self.process.pid)
+                parent = psutil.Process(process.pid)
                 for p in [parent, *parent.children(recursive=True)]:
                     self._tree.setdefault(p.pid, p)
             except psutil.NoSuchProcess:

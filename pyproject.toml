@@ -12,7 +12,7 @@ dependencies = ["httpx>=0.28,<1", "nvidia-ml-py>=13", "psutil>=7"]
 eightgig-bench = "eightgig_bench.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=9"]
+dev = ["pytest>=9", "pytest-xdist>=3.8"]
 build = ["pyarrow>=20", "tokenizers>=0.20,<1.0"]
 
 [build-system]

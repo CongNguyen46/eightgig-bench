@@ -30,12 +30,15 @@ def request_body(q: Question, settings: dict) -> dict:
 def ask(base_url: str, q: Question, settings: dict, timeout_s: float = 1800) -> Reply:
     """Engine faults come back in Reply.error, with whatever text had arrived. timeout_s limits silence."""
     stream = _Stream()
+    body = request_body(q, settings)
+    # Plain http to this PC, so loading certificates (slow on Windows) is skipped.
+    client = httpx.Client(timeout=httpx.Timeout(timeout_s, connect=10), trust_env=False, verify=False)
     started = time.perf_counter()
     error = None
     try:
         with (
-            httpx.Client(timeout=httpx.Timeout(timeout_s, connect=10), trust_env=False) as client,
-            client.stream("POST", base_url + "/v1/chat/completions", json=request_body(q, settings)) as response,
+            client,
+            client.stream("POST", base_url + "/v1/chat/completions", json=body) as response,
         ):
             if response.status_code != 200:
                 error = _http_error(response.status_code, response.read().decode("utf-8", "replace"))

@@ -1,4 +1,5 @@
 import json
+import time
 from dataclasses import replace
 
 import httpx
@@ -111,3 +112,15 @@ def test_crash_after_counts_requests(fake_engine):
     assert ask(url, LETTER, {}).error == "connection"
 
 
+
+
+def test_setting_up_the_connection_is_not_timed(fake_engine, monkeypatch):
+    real = httpx.Client
+
+    def slow(**options):
+        time.sleep(0.5)
+        return real(**options)
+
+    url = fake_engine({"default": "correct"})
+    monkeypatch.setattr(httpx, "Client", slow)
+    assert ask(url, LETTER, {}).ttft_s < 0.5

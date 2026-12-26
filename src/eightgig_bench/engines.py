@@ -102,7 +102,7 @@ class ServerEngine:
             if self.process.poll() is not None:
                 raise EngineStartError(f"{self.key}: stopped while loading.\n{log_tail(log_path)}")
             try:
-                if httpx.get(base_url + "/health", timeout=5, trust_env=False).status_code == 200:
+                if httpx.get(base_url + "/health", timeout=5, trust_env=False, verify=False).status_code == 200:
                     return
             except httpx.HTTPError:
                 pass
@@ -157,12 +157,12 @@ def log_tail(path: Path, lines: int = 20) -> str:
 
 
 def read_fermion(base_url: str) -> tuple[int, str | None]:
-    health = httpx.get(base_url + "/health", timeout=30, trust_env=False).json()
+    health = httpx.get(base_url + "/health", timeout=30, trust_env=False, verify=False).json()
     return health["max_seq"], health.get("kv_mode")
 
 
 def read_prism(base_url: str) -> tuple[int, str | None]:
-    props = httpx.get(base_url + "/props", timeout=30, trust_env=False).json()
+    props = httpx.get(base_url + "/props", timeout=30, trust_env=False, verify=False).json()
     return props["default_generation_settings"]["n_ctx"], None
 
 

@@ -361,3 +361,11 @@ def test_failing_speed_prompts_do_not_end_the_run(tmp_path):
 def test_failed_trial_mentions_the_other_model(tmp_path, capsys):
     go(tmp_path, {q.id: "broken_tool" for q in load_part("trial") if q.part == "tool_call"})
     assert "-Model bonsai-2.5" in capsys.readouterr().out
+
+
+def test_engine_messages_at_start_are_saved(tmp_path):
+    line = f"[neutrino-2] the experts of 2 of 24 layers stay in system memory, {tmp_path}"
+    run = go(tmp_path, {"startup_log": [line]}, trial_only=True)
+    (session,) = run.manifest["sessions"]
+    assert "the experts of 2 of 24 layers stay in system memory" in session["startup_log"][0]
+    assert str(tmp_path) not in json.dumps(session)

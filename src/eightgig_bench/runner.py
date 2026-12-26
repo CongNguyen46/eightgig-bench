@@ -201,6 +201,7 @@ class _Session:
                     "real_context": self.info.reported_ctx,
                     "cache": self.info.reported_cache,
                     "load_s": round(self.info.load_s, 1),
+                    "startup_log": self.info.startup_log,
                 },
                 self.root,
             )

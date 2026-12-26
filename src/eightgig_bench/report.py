@@ -65,6 +65,7 @@ def summarise(run: Run) -> dict:
         "fit_reason": m.get("fit_reason"),
         "context": m.get("context"),
         "real_context": m.get("real_context"),
+        "in_ram": _in_normal_ram(m),
         "restarts": m["restarts"],
         "repeat": m.get("repeat"),
         "identity": m["identity"],
@@ -87,6 +88,26 @@ def summarise(run: Run) -> dict:
         "engine_help": _engine_help(texts),
         "repetition": sum(has_repetition(r.reasoning) or has_repetition(r.content) for r in texts),
     }
+
+
+def _in_normal_ram(manifest: dict) -> str | None:
+    """What the engine itself says it kept off the card, the most in any start this result used."""
+    found = []
+    for session in manifest.get("sessions", []):
+        if session["real_context"] != manifest.get("real_context"):
+            continue
+        log = "\n".join(session.get("startup_log", []))
+        if m := re.search(r"the experts of (\d+) of (\d+) layers stay in system memory", log):
+            found.append((int(m[1]), int(m[2]), "the experts of "))
+        elif m := re.search(r"offloaded (\d+)/(\d+) layers to GPU", log):
+            found.append((int(m[2]) - int(m[1]), int(m[2]), ""))
+        else:
+            found.append((0, 0, ""))
+    layers, total, what = max(found, default=(0, 0, ""))
+    if not layers:
+        return None
+    upto = "up to " if len({f[0] for f in found}) > 1 else ""
+    return f"{what}{upto}{layers} of {total} layers"
 
 
 def _engine_help(replies: list[Reply]) -> dict | None:
@@ -232,6 +253,11 @@ def _run_notes(s: dict) -> list[str]:
             f"- {who}: the engine stopped repetition in {help_given['stopped_repetition']} of {s['questions']} answers, "
             f"filled in tool arguments in {help_given['tool_args_repairs']} and cut repeated tool calls in "
             f"{help_given['tool_loop_cuts']}."
+        )
+    if s["in_ram"]:
+        notes.append(
+            f"- {who}: the engine kept {s['in_ram']} in normal RAM to fit the card. "
+            'This is not part of "Spilled to RAM", which counts what Windows moved.'
         )
     if s["fit_reason"]:
         reason = re.sub(r"\s+", " ", s["fit_reason"]).replace("|", "/").replace("<", "&lt;")

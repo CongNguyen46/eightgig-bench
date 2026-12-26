@@ -165,6 +165,9 @@ downloads datasets at run time.
   call when one was needed.
 - **Memory:** total GPU memory in use, read through NVIDIA's NVML library four times a second. We publish the idle
   level before the engine starts, the peak, and the difference.
+- **Model parts in normal RAM:** an engine may itself keep part of a model off the card to fit. Fermion does this and
+  says so when it starts. We save each engine's startup messages and show this in a note under the table. (Added on
+  2026-12-26 after the first trial on the real card.)
 - **Spill into normal RAM:** Windows can silently move GPU data to system RAM, which hides an out-of-memory problem
   and slows everything down. The runner reads the Windows "GPU Process Memory, Shared Usage" counter for the engine.
   If the counter is unavailable, the table says "not measured".

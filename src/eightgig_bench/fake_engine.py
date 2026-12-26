@@ -2,6 +2,7 @@
 
 The plan maps question ids to behaviours: correct, wrong, limit, repeat, broken_tool, crash, slow, too_long.
 "default" covers the rest. "crash_after": N ends the process at request N + 1. "content" fixes the visible text.
+"refuse_ctx": [N] fails to start at those context sizes. "report_ctx": N claims a different real size.
 Its answers come from the answer key. They are not results.
 """
 
@@ -162,7 +163,10 @@ def main() -> None:
     parser.add_argument("--plan", type=Path, required=True)
     parser.add_argument("--ctx", type=int, default=32768)
     args = parser.parse_args()
-    Handler.script = Script(json.loads(args.plan.read_text(encoding="utf-8")), args.ctx)
+    plan = json.loads(args.plan.read_text(encoding="utf-8"))
+    if args.ctx in plan.get("refuse_ctx", []):
+        raise SystemExit("fake: out of memory while loading")
+    Handler.script = Script(plan, plan.get("report_ctx", args.ctx))
     ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
 
 

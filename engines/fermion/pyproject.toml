@@ -1,0 +1,19 @@
+# The separate Python environment for Fermion's engine. uv.lock pins every package by hash.
+
+[project]
+name = "fermion-engine"
+version = "0"
+requires-python = "==3.12.*"
+dependencies = ["fermion-research==0.3.37", "torch==2.11.0+cu128"]
+
+[tool.uv]
+environments = ["sys_platform == 'win32' and platform_machine == 'AMD64'"]
+package = false
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

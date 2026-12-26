@@ -164,7 +164,8 @@ downloads datasets at run time.
 - **Bad tool calls:** counted by type: wrong function, wrong arguments, invalid JSON, call when none was needed, no
   call when one was needed.
 - **Memory:** total GPU memory in use, read through NVIDIA's NVML library four times a second. We publish the idle
-  level before the engine starts, the peak, and the difference.
+  level before the engine starts, the peak, and the difference. If a run was started more than once, the idle level
+  is the one from the start that reached the peak. (See `docs/corrections.md`.)
 - **Model parts in normal RAM:** an engine may itself keep part of a model off the card to fit. Fermion does this and
   says so when it starts. We save each engine's startup messages and show this in a note under the table. (Added on
   2026-12-26 after the first trial on the real card.)

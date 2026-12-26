@@ -1,4 +1,5 @@
 import json
+import time
 from dataclasses import asdict
 from pathlib import Path
 
@@ -16,6 +17,7 @@ MAIN = load_part("main")
 REASONING = [q for q in MAIN if q.part == "reasoning"]
 TOOLS = [q for q in MAIN if q.part != "reasoning"]
 GIB = 1024**3
+MIB = 1024**2
 README = "# x\n\n<!-- results:start -->\nold\n<!-- results:end -->\n\nend\n"
 
 
@@ -322,3 +324,41 @@ def test_ram_column_does_not_claim_to_know_the_cause(root):
     assert row(text, "Bonsai 2.5 27B")[7] == "950 MiB"
     assert "while the model was answering" in text
     assert "spill" not in text.lower()
+
+
+def with_log(root, starts, rows, **facts):
+    """A finished run with this memory log. Each start is the second at which its engine was ready."""
+    ready = [{"started_at": iso(t), "real_context": 32768, "startup_log": []} for t in starts]
+    run = save(root, sessions=ready, **facts)
+    lines = "".join(f"{t:.2f},{used},\n" for t, used in rows)
+    (run.path / "memory.csv").write_text("time_s,used_bytes,shared_bytes\n" + lines, encoding="utf-8")
+    return run
+
+
+def iso(seconds):
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(seconds))
+
+
+def test_memory_before_start_comes_from_the_start_with_the_peak(root):
+    """An abandoned first start had other programs open. Its figure must not be used for a later start."""
+    rows = [(100, 1200 * MIB), (101, 1300 * MIB)]
+    rows += [(400, 880 * MIB), *((t, 5 * GIB) for t in range(401, 430)), (430, 7 * GIB)]
+    rows += [(900, 700 * MIB), *((t, 5 * GIB) for t in range(901, 930)), (930, 6 * GIB)]
+    with_log(root, [105, 420, 920], rows, idle_bytes=1200 * MIB, measured_from=400.5)
+    assert row(table(root), "Neutrino-2")[6] == "7.0 GiB (0.9 before start, 6.1 added)"
+    assert summarise(newest(root))["memory"]["idle_bytes"] == 880 * MIB
+
+
+def test_a_gap_while_the_engine_runs_is_not_a_start(root):
+    rows = [(100, 800 * MIB), *((t, 6 * GIB) for t in range(101, 130)), (300, 6 * GIB), (301, 7 * GIB)]
+    with_log(root, [120], rows, idle_bytes=900 * MIB, measured_from=100.5)
+    assert summarise(newest(root))["memory"]["idle_bytes"] == 800 * MIB
+
+
+def test_without_a_start_in_the_log_the_saved_figure_is_used(root):
+    with_log(root, [], [(100, 7 * GIB)], idle_bytes=900 * MIB)
+    assert summarise(newest(root))["memory"]["idle_bytes"] == 900 * MIB
+
+
+def newest(root):
+    return Run.all(root, "neutrino-2")[-1]

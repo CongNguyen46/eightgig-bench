@@ -48,8 +48,9 @@ the same command again for the other model. If anything interrupts it, the same 
 - **Unfinished answers and repetition**, over the same 300 questions. An answer repeats when the same words
   come at least four times back to back, for 24 words or more. Loops that change a word or number each time are missed.
 - **Long context:** finding one planted fact in 15 texts of about 8,000, 16,000 and 26,000 tokens.
-- **Memory:** the highest total GPU memory in use, and how much Windows moved into normal RAM. More than 512 MiB counts as
-  spilling. If an engine itself keeps part of a model in normal RAM, a note under the table says so.
+- **Memory:** the highest total GPU memory in use, and the most normal RAM the card used while the model was
+  answering. That can be RAM the engine set aside on purpose or memory Windows moved off a full card. Above 512 MiB the
+  table says "partly in normal RAM". If an engine says it keeps part of a model there, a note under the table says so.
 - **Speed:** five fixed prompts, three times each. The table shows the median and the range.
 
 Every percentage comes with its count and a 95% Wilson range. The two models are compared with an exact McNemar test, and

@@ -312,3 +312,13 @@ def test_layers_llama_cpp_left_in_normal_ram_are_shown(root):
 def test_whole_model_on_the_card_needs_no_note(root, log):
     save(root, "bonsai-2.5", sessions=sessions((32768, log)))
     assert "in normal RAM to fit" not in table(root)
+
+
+def test_ram_column_does_not_claim_to_know_the_cause(root):
+    save(root, "bonsai-2.5", fit="spills", shared=950 * 1024**2, sessions=sessions((32768, [])))
+    text = table(root)
+    assert "Normal RAM used by the card" in text
+    assert row(text, "Bonsai 2.5 27B")[1] == "runs, partly in normal RAM"
+    assert row(text, "Bonsai 2.5 27B")[7] == "950 MiB"
+    assert "while the model was answering" in text
+    assert "spill" not in text.lower()

@@ -171,9 +171,10 @@ downloads datasets at run time.
   the model and engine together.
 
 **Known limit on repetition.** We read Fermion 0.3.37's Python code. It watches for repetition and ends the thinking
-or the answer itself, without a clear marker in the reply. We found no documented switch for this. So the repetition
-figure describes what a user sees from model and engine together, not the model alone. The README must say this next to
-the number.
+or the answer itself. It also fills in missing required tool arguments and stops repeated tool calls. So the figures
+describe what a user sees from model and engine together, not the model alone. The README must say this next to the
+numbers. The engine reports these actions in an extra field of its reply, which we save and count.
+(Corrected on 2026-12-26: an earlier version said there was no clear marker.)
 
 ## 8. How it works
 

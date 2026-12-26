@@ -124,3 +124,9 @@ def test_fermion_wheel_hash_in_lock():
     wheel = found["fermion-research"]["fermion_research-0.3.37-cp312-cp312-win_amd64.whl"]
     assert wheel == "sha256:398db5f7271fece9c2192f3a404af1753aa74c41b4f6a3652a10d4efeaf353c3"
     assert any("cu128" in name and "win_amd64" in name for name in found["torch"])
+
+
+def test_damaged_file_says_what_to_do(tmp_path, server):
+    (tmp_path / "f.bin").write_bytes(b"x")
+    with pytest.raises(HashMismatch, match="Delete .*f.bin.* and run the same command again"):
+        download(lock_for(server), tmp_path / "f.bin")

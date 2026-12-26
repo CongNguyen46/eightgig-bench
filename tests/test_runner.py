@@ -260,8 +260,8 @@ def test_projection_and_trial_score_are_printed(tmp_path, capsys):
 
 def test_busy_gpu_gives_a_warning(tmp_path, capsys):
     reader = ScriptedReader([2 * GIB], [0])
-    engine = make_engine("neutrino-2", LOCKS, tmp_path, fake_plan={"refuse_ctx": [32768, 16384]})
-    run_model(tmp_path, "neutrino-2", engine, reader, mock=True)
+    engine = make_engine("neutrino-2", LOCKS, tmp_path, fake_plan={})
+    run_model(tmp_path, "neutrino-2", engine, reader, mock=True, trial_only=True)
     assert "2.0 GB" in capsys.readouterr().out
 
 
@@ -278,10 +278,10 @@ def test_saved_files_hide_user_and_folder(tmp_path, monkeypatch):
     engine.env["PYTHONPATH"] = str(root)
     real = engine.command
     engine.command = lambda ctx, port: real(ctx, port) if ctx == 16384 else [
-        real(ctx, port)[0], "-c", f"raise SystemExit({str(root)!r} + ' failed on QUILLBOX')"
+        real(ctx, port)[0], "-c", f"raise SystemExit({str(root)!r} + ' out of memory on QUILLBOX')"
     ]  # fmt: skip
     run = run_model(root, "neutrino-2", engine, ScriptedReader([GIB], [0]), mock=True, trial_only=True)
-    assert "<repo> failed on <computer>" in run.manifest["fit_reason"]
+    assert "<repo> out of memory on <computer>" in run.manifest["fit_reason"]
     for path in run.path.iterdir():
         text = path.read_text(encoding="utf-8").lower()
         assert not [w for w in ("zephyrine", "quillbox", json.dumps(str(tmp_path))[1:-1].lower()) if w in text]
@@ -300,3 +300,39 @@ def test_peaks_ignore_the_failed_first_try_and_damaged_lines(tmp_path):
     (run.path / "memory.csv").write_text(csv, encoding="utf-8")
     run.manifest["measured_from"] = 15
     assert runner.memory_peaks(run) == (600, 7)
+
+
+def test_start_failure_without_memory_evidence_is_not_a_result(tmp_path):
+    engine = make_engine("neutrino-2", LOCKS, tmp_path, fake_plan={})
+    engine.command = lambda ctx, port: ["engines/missing.exe"]
+    run = run_model(tmp_path, "neutrino-2", engine, ScriptedReader([0], [0]), mock=True)
+    assert run.manifest["status"] == "trial_failed"
+    assert "missing.exe" in run.manifest["reason"]
+    assert "fit" not in run.manifest
+
+
+@pytest.mark.parametrize("problem", [{"refuse_ctx": [32768]}, {LONG_26K: "crash"}])
+def test_no_fit_verdict_while_other_programs_use_the_card(tmp_path, problem):
+    engine = make_engine("neutrino-2", LOCKS, tmp_path, fake_plan=problem)
+    run = run_model(tmp_path, "neutrino-2", engine, ScriptedReader([2 * GIB], [0]), mock=True)
+    assert run.manifest["status"] == "trial_failed"
+    assert "other programs" in run.manifest["reason"]
+
+
+def test_no_spill_verdict_while_other_programs_use_the_card(tmp_path):
+    engine = make_engine("neutrino-2", LOCKS, tmp_path, fake_plan={})
+    reader = ScriptedReader([2 * GIB], [SPILL_BYTES + 1])
+    run = run_model(tmp_path, "neutrino-2", engine, reader, mock=True)
+    assert run.manifest["status"] == "trial_failed"
+    assert "other programs" in run.manifest["reason"]
+
+
+def test_failing_speed_prompts_do_not_end_the_run(tmp_path):
+    run = go(tmp_path, {q.id: "crash" for q in load_part("speed")})
+    assert run.manifest["status"] == "complete"
+    assert phases(run)["main"] == 12
+
+
+def test_failed_trial_mentions_the_other_model(tmp_path, capsys):
+    go(tmp_path, {q.id: "broken_tool" for q in load_part("trial") if q.part == "tool_call"})
+    assert "-Model bonsai-2.5" in capsys.readouterr().out

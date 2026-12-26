@@ -34,6 +34,7 @@ class Reply:
     ttft_s: float | None = None
     gen_s: float | None = None
     error: str | None = None
+    engine: dict = field(default_factory=dict)  # extra facts only this engine reports
 
 
 @dataclass(frozen=True)

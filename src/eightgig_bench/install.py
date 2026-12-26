@@ -16,7 +16,10 @@ from .locks import FileLock, HashMismatch, ModelLock, verify_file
 def download(lock: FileLock, dest: Path) -> None:
     """Continues a half-finished download. Only a verified file ever gets the final name."""
     if dest.exists():
-        verify_file(dest, lock)
+        try:
+            verify_file(dest, lock)
+        except HashMismatch as e:
+            raise HashMismatch(f"{e}\nDelete {dest} and run the same command again.") from None
         return
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(dest.name + ".part")

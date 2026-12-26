@@ -11,6 +11,7 @@ from .models import Question, Reply, ToolCall
 
 SEED = 20261226
 MAX_TOKENS = 6144
+STANDARD_FIELDS = {"id", "object", "created", "model", "choices", "usage", "system_fingerprint", "service_tier"}
 
 
 def request_body(q: Question, settings: dict) -> dict:
@@ -27,7 +28,7 @@ def request_body(q: Question, settings: dict) -> dict:
     return body
 
 
-def ask(base_url: str, q: Question, settings: dict, timeout_s: float = 1800) -> Reply:
+def ask(base_url: str, q: Question, settings: dict, timeout_s: float = 600) -> Reply:
     """Engine faults come back in Reply.error, with whatever text had arrived. timeout_s limits silence."""
     stream = _Stream()
     body = request_body(q, settings)
@@ -69,6 +70,7 @@ class _Stream:
         self.finish_reason: str | None = None
         self.usage: dict = {}
         self.error: str | None = None
+        self.engine: dict = {}
         self.first: float | None = None
         self.last: float | None = None
 
@@ -77,7 +79,9 @@ class _Stream:
             self.error = f"stream: {json.dumps(chunk['error'], ensure_ascii=False)[:300]}"
             return
         self.usage = chunk.get("usage") or self.usage
+        self.engine |= {k: v for k, v in chunk.items() if k not in STANDARD_FIELDS}
         for choice in chunk.get("choices") or []:
+            self.engine |= {k: v for k, v in choice.items() if k.startswith("fermion_")}
             self.finish_reason = choice.get("finish_reason") or self.finish_reason
             delta = choice.get("delta") or {}
             text = delta.get("content") or ""
@@ -105,4 +109,5 @@ class _Stream:
             ttft_s=None if self.first is None else self.first - started,
             gen_s=None if self.first is None else self.last - self.first,
             error=error,
+            engine=self.engine,
         )

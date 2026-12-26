@@ -190,3 +190,10 @@ def test_report_command(tmp_path):
 def test_launcher_is_plain_ascii():
     """Windows PowerShell 5 reads scripts without a byte order mark in the local code page."""
     (Path(__file__).parents[1] / "run.ps1").read_bytes().decode("ascii")
+
+
+def test_leftover_engine_is_stopped_before_anything_else(pc, monkeypatch):
+    repo, ran = pc
+    monkeypatch.setattr(cli, "stop_leftover", lambda work: ran.append(("leftover", work.name)))
+    call(repo)
+    assert ran[:2] == [("leftover", "work"), "install"]

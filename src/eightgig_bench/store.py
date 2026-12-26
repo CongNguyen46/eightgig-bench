@@ -163,18 +163,33 @@ def _git(root: Path, *args: str) -> str:
     return done.stdout
 
 
+def _names(output: str) -> list[str]:
+    return [name for name in output.splitlines() if not name.startswith(NOT_CODE)]
+
+
+def freeze_number(tag: str | None) -> int:
+    """v1-freeze is 1, v1-freeze-2 is 2, and so on."""
+    number = re.search(r"-(\d+)$", tag or "")
+    return int(number[1]) if number else 1
+
+
 def freeze_tag(root: Path) -> tuple[str, str]:
     """The newest freeze tag and its commit. Refuses if the code differs from it in any way."""
     if not (root / ".git").exists():
         raise NotFrozen("This folder is not a git clone. Get it with git clone, not as a zip file.")
-    tags = _git(root, "tag", "--list", "v1-freeze*", "--sort=-version:refname").split()
+    tags = _git(root, "tag", "--list", "v1-freeze*").split()
     if not tags:
         raise NotFrozen("No v1-freeze tag found. Run: git fetch --tags")
-    tag = tags[0]
-    changed = _git(root, "diff", "--name-only", tag).splitlines()
-    changed += _git(root, "ls-files", "--others", "--exclude-standard").splitlines()
-    changed = [name for name in changed if not name.startswith(NOT_CODE)]
+    tag = max(tags, key=freeze_number)
+    changed = _names(_git(root, "diff", "--name-only", "--diff-filter=a", tag))
+    new = _names(_git(root, "diff", "--name-only", "--diff-filter=A", tag))
+    new += _names(_git(root, "ls-files", "--others", "--exclude-standard"))
+    advice = [f"The code differs from {tag}, so the result would not be comparable."]
     if changed:
-        listed = ", ".join(changed[:5])
-        raise NotFrozen(f"The code differs from {tag}: {listed}. Run: git stash -u   and then: git checkout {tag}")
+        files = " ".join(f'"{name}"' if " " in name else name for name in changed)
+        advice.append(f"Put these files back with: git restore --source {tag} -- {files}")
+    if new:
+        advice.append(f"Move these new files out of this folder: {', '.join(new)}")
+    if changed or new:
+        raise NotFrozen("\n".join(advice))
     return tag, _git(root, "rev-parse", f"{tag}^{{commit}}").strip()

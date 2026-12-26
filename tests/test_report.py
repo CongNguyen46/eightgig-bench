@@ -93,7 +93,7 @@ def test_row_shows_percent_count_and_range(root):
     cells = row(table(root), "Neutrino-2")
     assert cells[1:4] == ["fits", "71% (139/196; 64–77%)", "100% (104/104; 96–100%)"]
     assert cells[4:6] == ["0% (0/300)", "0% (0/300)"]
-    assert cells[6] == "7.0 GiB (0.5 GiB before start)"
+    assert cells[6] == "7.0 GiB (0.5 before start, 6.5 added)"
     assert cells[7:] == ["0 MiB", "32,768", "15/15", "16.7 (14.3–20.0)"]
 
 
@@ -250,7 +250,7 @@ def test_notes_and_links(root):
     (root / "results" / ("abandoned-" + run.path.name)).mkdir()
     text = table(root)
     assert "Speed and memory describe the model and its engine together. Both vendors' speed-up add-ons were off." in text
-    assert "Fermion's engine watches for repetition and stops it without saying so clearly in the reply." in text
+    assert "Fermion's engine watches for repetition and stops it." in text
     assert "It is not an official BFCL score." in text
     assert "Both models used medium reasoning effort. Bonsai's own default is a higher setting." in text
     assert "fills in missing required tool arguments" in text
@@ -271,3 +271,15 @@ def test_repo_readme_has_no_results_yet():
     block = text.split("<!-- results:start -->")[1].split("<!-- results:end -->")[0].strip()
     runs = [p for p in (Path(__file__).parents[1] / "results").glob("[0-9]*")]
     assert runs or block == "No results yet"
+
+
+def test_engine_interventions_are_counted(root):
+    stats = {"fermion_stats": {"stopped_repetition": True, "tool_args_repairs": 2, "tool_loop_cuts": 1}}
+    helped = Reply(content="x", finish_reason="stop", engine=stats)
+    text = table_with(root, {q.id: helped for q in MAIN[:3]})
+    assert "engine stopped repetition in 3 of 300 answers, filled in tool arguments in 3 and cut repeated tool calls in 3" in text
+
+
+def test_engine_without_markers_says_nothing_about_them(root):
+    save(root, "bonsai-2.5")
+    assert "engine stopped repetition in" not in table(root)

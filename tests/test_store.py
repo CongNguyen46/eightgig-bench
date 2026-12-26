@@ -166,3 +166,22 @@ def test_missing_tag_and_missing_git_explain(git_repo, tmp_path):
     plain.mkdir()
     with pytest.raises(NotFrozen, match="git clone"):
         freeze_tag(plain)
+
+
+def test_freeze_advice_keeps_results(git_repo):
+    repo, git = git_repo
+    (repo / "code.py").write_text("x = 2\n", encoding="utf-8")
+    (repo / "extra.py").write_text("", encoding="utf-8")
+    with pytest.raises(NotFrozen) as e:
+        freeze_tag(repo)
+    text = str(e.value)
+    assert "git restore --source v1-freeze -- code.py" in text
+    assert "extra.py" in text.split("--source")[1]
+    assert "stash" not in text and "checkout" not in text
+
+
+def test_tag_order_ignores_personal_git_settings(git_repo):
+    repo, git = git_repo
+    git("config", "versionsort.suffix", "-")
+    git("tag", "v1-freeze-2")
+    assert freeze_tag(repo)[0] == "v1-freeze-2"

@@ -124,3 +124,9 @@ def test_setting_up_the_connection_is_not_timed(fake_engine, monkeypatch):
     url = fake_engine({"default": "correct"})
     monkeypatch.setattr(httpx, "Client", slow)
     assert ask(url, LETTER, {}).ttft_s < 0.5
+
+
+def test_engine_markers_are_kept(fake_engine):
+    reply = ask(fake_engine({"default": "repeat"}), LETTER, {})
+    assert reply.engine["fermion_stats"]["stopped_repetition"] is True
+    assert "model" not in reply.engine

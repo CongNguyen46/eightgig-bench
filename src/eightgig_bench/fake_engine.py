@@ -135,7 +135,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._delta({"tool_calls": [{"index": 0, "function": {"arguments": arguments[i : i + 7]}}]})
                 tokens += 1
         finish = "length" if behaviour == "limit" else "tool_calls" if call else "stop"
-        self._send({"choices": [{"index": 0, "delta": {}, "finish_reason": finish}]})
+        stats = {"stopped_repetition": behaviour == "repeat"}
+        self._send({"model": "fake", "choices": [{"index": 0, "delta": {}, "finish_reason": finish}], "fermion_stats": stats})
         used = body["max_tokens"] if behaviour == "limit" else tokens
         prompt = len(json.dumps(body["messages"])) // 4
         self._send({"choices": [], "usage": {"prompt_tokens": prompt, "completion_tokens": used}})

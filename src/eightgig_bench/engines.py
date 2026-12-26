@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -20,11 +21,27 @@ from .locks import ModelLock
 
 READY_S = 600
 STOP_S = 30
+NOTE = "engine.json"
 PERSONAL_SETTINGS = ("FERMION_", "COLLIDER_", "LLAMA_", "GGML_")
+
+
+MEMORY_RAN_OUT = re.compile(
+    r"out of memory|alloc_failed|(failed|unable) to allocate|(not enough|insufficient)[^\n]{0,40}memory"
+    r"|OutOf(Device|Host)?Memory|memory[^\n]{0,40}(is|are) (busy|full|in use)",
+    re.IGNORECASE,
+)
 
 
 class EngineStartError(Exception):
     """The engine did not become ready. The message ends with the last lines of its log."""
+
+    def __init__(self, message: str, memory: bool = False):
+        super().__init__(message)
+        self.memory = memory  # the log says that memory ran out
+
+
+class AlreadyRunning(Exception):
+    """Another window is running the benchmark."""
 
 
 @dataclass(frozen=True)
@@ -90,7 +107,9 @@ class ServerEngine:
                 raise EngineStartError(f"{self.key}: could not run {command[0]}: {e.strerror}") from e
         base_url = f"http://127.0.0.1:{port}"
         try:
+            self._leave_note()
             self._wait(base_url, began + ready_s, log_path)
+            self._leave_note()  # now with the programs it started
             reported_ctx, cache = self.read(base_url)
         except BaseException:
             self.stop()
@@ -100,14 +119,14 @@ class ServerEngine:
     def _wait(self, base_url: str, deadline: float, log_path: Path) -> None:
         while True:
             if self.process.poll() is not None:
-                raise EngineStartError(f"{self.key}: stopped while loading.\n{log_tail(log_path)}")
+                raise _start_error(f"{self.key}: stopped while loading.", log_path)
             try:
                 if httpx.get(base_url + "/health", timeout=5, trust_env=False, verify=False).status_code == 200:
                     return
             except httpx.HTTPError:
                 pass
             if time.perf_counter() > deadline:
-                raise EngineStartError(f"{self.key}: not ready in time.\n{log_tail(log_path)}")
+                raise _start_error(f"{self.key}: not ready in time.", log_path)
             time.sleep(0.1)
 
     @property
@@ -136,6 +155,50 @@ class ServerEngine:
         self.process.wait()
         self.process = None
         self._tree = {}
+        (self.work / NOTE).unlink(missing_ok=True)
+
+    def _leave_note(self) -> None:
+        """Says what runs, so that the next start can stop it if this program is killed."""
+        pids = self.pids
+        engine = [[pid, self._tree[pid].create_time()] for pid in pids]
+        note = {"runner": [os.getpid(), psutil.Process().create_time()], "engine": engine}
+        (self.work / NOTE).write_text(json.dumps(note), encoding="utf-8")
+
+
+def stop_leftover(work: Path) -> bool:
+    """Stops an engine whose runner was killed, because it would still hold the GPU memory."""
+    note = work / NOTE
+    try:
+        saved = json.loads(note.read_text(encoding="utf-8"))
+        runner, engine = saved["runner"], saved["engine"]
+    except (FileNotFoundError, ValueError, KeyError):
+        return False
+    if runner[0] != os.getpid() and _same_program(*runner):
+        raise AlreadyRunning("The benchmark is already running in another window.")
+    left = [p for p in (_same_program(*e) for e in engine) if p]
+    for p in list(left):
+        try:
+            left += p.children(recursive=True)
+        except psutil.NoSuchProcess:
+            pass
+    for p in left:
+        _quietly(p.kill)
+    psutil.wait_procs([p for p in left if _alive(p)], timeout=STOP_S)
+    note.unlink(missing_ok=True)
+    return bool(left)
+
+
+def _same_program(pid: int, created: float) -> psutil.Process | None:
+    """Windows reuses process numbers, so the start time must match too."""
+    try:
+        p = psutil.Process(pid)
+        return p if abs(p.create_time() - created) < 1 and _alive(p) else None
+    except psutil.Error:
+        return None
+
+
+def _start_error(message: str, log_path: Path) -> EngineStartError:
+    return EngineStartError(f"{message}\n{log_tail(log_path)}", bool(MEMORY_RAN_OUT.search(log_tail(log_path, 200))))
 
 
 def _alive(p: psutil.Process) -> bool:

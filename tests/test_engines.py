@@ -1,3 +1,4 @@
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -156,3 +157,68 @@ def test_fake_can_refuse_a_context(tmp_path):
         engine.start(32768)
     assert engine.start(16384).reported_ctx == 16384
     engine.stop()
+
+
+@pytest.mark.parametrize(
+    ("line", "memory"),
+    [
+        ("CUDA out of memory", True),
+        ("ggml_backend_cuda_buffer_type_alloc_buffer: failed to allocate CUDA0 buffer of size 5993834848", True),
+        ("unable to allocate CUDA0 buffer", True),
+        ("not enough free GPU memory to load", True),
+        ("The code execution cannot proceed because cudart64_13.dll was not found", False),
+    ],
+)
+def test_start_error_knows_whether_memory_ran_out(tmp_path, line, memory):
+    engine = scripted(tmp_path, f"import sys; print({line!r}); sys.exit(3)")
+    with pytest.raises(EngineStartError) as e:
+        engine.start(1)
+    assert e.value.memory is memory
+
+
+def test_engine_left_by_a_killed_runner_is_stopped(tmp_path):
+    engine = scripted(tmp_path, PARENT)
+    engine.start(1)
+    pids = engine.pids
+    try:
+        assert engines.stop_leftover(tmp_path) is True  # what the next run does
+        assert not any(map(alive, pids))
+        assert engines.stop_leftover(tmp_path) is False
+    finally:
+        engine.stop()
+
+
+def test_leftover_record_never_stops_another_program(tmp_path):
+    engine = scripted(tmp_path, PARENT)
+    engine.start(1)
+    note = tmp_path / "engine.json"
+    old = json.loads(note.read_text(encoding="utf-8"))
+    old["engine"] = [[pid, created - 100] for pid, created in old["engine"]]
+    note.write_text(json.dumps(old), encoding="utf-8")
+    try:
+        assert engines.stop_leftover(tmp_path) is False  # same pid, other program
+        assert all(map(alive, engine.pids))
+    finally:
+        engine.stop()
+
+
+def test_normal_stop_leaves_no_record(tmp_path):
+    engine = scripted(tmp_path, PARENT)
+    engine.start(1)
+    assert (tmp_path / "engine.json").exists()
+    engine.stop()
+    assert not (tmp_path / "engine.json").exists()
+
+
+def test_a_second_window_does_not_stop_the_first(tmp_path):
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        created = psutil.Process(other.pid).create_time()
+        note = {"runner": [other.pid, created], "engine": [[other.pid, created]]}
+        (tmp_path / "engine.json").write_text(json.dumps(note), encoding="utf-8")
+        with pytest.raises(engines.AlreadyRunning, match="another window"):
+            engines.stop_leftover(tmp_path)
+        assert other.poll() is None
+    finally:
+        other.kill()
+        other.wait()

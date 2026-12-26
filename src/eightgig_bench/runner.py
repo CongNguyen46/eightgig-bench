@@ -34,6 +34,10 @@ INTERVAL_S = 0.25
 REPO = Path(__file__).parents[2]
 
 
+class TrialFailed(Exception):
+    """A technical problem that says nothing about the model. The message is shown and saved."""
+
+
 class Stopped(Exception):
     """Five questions in a row failed. Holds their ids."""
 
@@ -132,7 +136,7 @@ class _Session:
         self.failures: list[str] = []
 
     def go(self, trial_only: bool) -> None:
-        idle = self.reader.used_bytes()
+        self.idle = idle = self.reader.used_bytes()
         self.run.manifest.setdefault("idle_bytes", idle)
         if idle > BUSY_BYTES:
             print(f"Warning: other programs already use {idle / 1024**3:.1f} GB of GPU memory. Close them if you can.")
@@ -153,6 +157,8 @@ class _Session:
     def steps(self, trial_only: bool) -> None:
         try:
             if not self.run.manifest.get("trial_passed") and not self.trial():
+                self.run.set_status("does_not_run")
+                print("The model does not run on this card, not even with 16K of context. That is a result too.")
                 return
             if trial_only:
                 self.run.set_status("trial_passed")
@@ -160,6 +166,12 @@ class _Session:
             self.speed()
             self.questions("main", load_part("main"))
             self.questions("long", load_part(f"long-{self.run.manifest['model']}"))
+        except TrialFailed as e:
+            other = "bonsai-2.5" if self.run.manifest["model"] == "neutrino-2" else "neutrino-2"
+            self.run.set_status("trial_failed", reason=redact(str(e), self.root))
+            print(f"The trial failed: {e}\nNo main question was asked, and nothing was published.")
+            print(f"Fix this and run the command again. To test the other model first, add: -Model {other}")
+            return
         except Stopped as e:
             final = self.run.manifest["attempt"] >= 2
             self.run.set_status("did_not_finish" if final else "stopped", retry=e.args[0])
@@ -248,18 +260,16 @@ class _Session:
 
     def trial(self) -> bool:
         if not self.find_context():
-            self.run.set_status("does_not_run")
-            print("The model does not run on this card, not even with 16K of context. That is a result too.")
             return False
+        if self.idle > BUSY_BYTES and (memory_peaks(self.run)[1] or 0) > SPILL_BYTES:
+            raise TrialFailed(self.busy("it spilled into normal RAM"))
         questions = load_part("trial")
         for i, q in enumerate(questions, 1):
             if q.id not in self.done("trial"):
                 self.save_answer(q, "trial", self.try_twice(q, self.engine.sampling), self.engine.sampling)
                 print(f"  Trial question {i} of {len(questions)}", flush=True)
         if problem := self.trial_problem(questions):
-            self.run.set_status("trial_failed", reason=problem)
-            print(f"The trial failed: {problem}\nNo main question was asked.")
-            return False
+            raise TrialFailed(problem)
         self.repeat(questions[:REPEATS])
         self.report_trial(questions)
         self.run.manifest["trial_passed"] = True
@@ -286,14 +296,22 @@ class _Session:
                 self.run.save()
                 return True
             self.stop()
+            if self.idle > BUSY_BYTES:
+                raise TrialFailed(self.busy(f"it did not work with {ctx} tokens of context: {problem}"))
             m.setdefault("fit_reason", redact(problem, self.root))
             print(f"  Did not work with {ctx} tokens of context: {problem}", flush=True)
         return False
+
+    def busy(self, what: str) -> str:
+        used = f"{self.idle / 1024**3:.1f} GB"
+        return f"other programs were using {used} of GPU memory, so this is not a fair test. Close them. ({what})"
 
     def try_context(self, ctx: int, needed: int, q: Question) -> str | None:
         try:
             self.start(ctx)
         except EngineStartError as e:
+            if not e.memory:
+                raise TrialFailed(str(e)) from e
             return str(e)
         if self.info.reported_ctx < needed:
             return f"the engine reports a real context of {self.info.reported_ctx} tokens"
@@ -344,7 +362,10 @@ class _Session:
         self.failures = []
         for q, n in left:
             self.save_answer(q, "speed", self.try_twice(q, settings), settings, round=n)
-            self.check_failures()
+            if len(self.failures) >= FAILURES_IN_A_ROW:
+                print("Speed could not be measured. Going on with the questions.")
+                break
+        self.failures = []
 
     def questions(self, phase: str, questions: list[Question]) -> None:
         attempt, retry = self.run.manifest["attempt"], self.run.manifest.get("retry", [])
@@ -368,7 +389,7 @@ class _Session:
 
     def save_fit(self) -> None:
         m = self.run.manifest
-        if m.get("context") == SMALL_CTX:
+        if m.get("context") == SMALL_CTX and (m.get("context_ok") or m["status"] == "does_not_run"):
             m["fit"] = "does_not_fit"
         elif m.get("context_ok"):
             spilled = (memory_peaks(self.run)[1] or 0) > SPILL_BYTES

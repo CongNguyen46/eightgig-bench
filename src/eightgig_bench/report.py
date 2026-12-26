@@ -15,7 +15,7 @@ from .repetition import has_repetition
 from .runner import memory_peaks
 from .scoring import score
 from .stats import mcnemar_exact, wilson
-from .store import Run, results_dir
+from .store import Run, freeze_number, results_dir
 from .testset import load_part, testset_hash
 
 PUBLISHED = ("complete", "did_not_finish", "does_not_run")
@@ -28,7 +28,7 @@ COLUMNS = (
 )  # fmt: skip
 FIXED_NOTES = (
     "Speed and memory describe the model and its engine together. Both vendors' speed-up add-ons were off.",
-    "Fermion's engine watches for repetition and stops it without saying so clearly in the reply. "
+    "Fermion's engine watches for repetition and stops it. "
     "The repetition figure describes model and engine together.",
     "Fermion's engine also fills in missing required tool arguments and stops repeated tool calls. "
     "Its tool score includes that help.",
@@ -84,8 +84,18 @@ def summarise(run: Run) -> dict:
         "tools": _part([q for q in main if q.part != "reasoning"], records),
         "long": _part(long, run.latest("long")),
         "unfinished": sum(score(q, saved_reply(records[q.id])).failure == "limit" for q in main),
+        "engine_help": _engine_help(texts),
         "repetition": sum(has_repetition(r.reasoning) or has_repetition(r.content) for r in texts),
     }
+
+
+def _engine_help(replies: list[Reply]) -> dict | None:
+    """In how many answers the engine says that it stepped in. None if it does not report this."""
+    stats = [r.engine["fermion_stats"] for r in replies if "fermion_stats" in r.engine]
+    if not stats:
+        return None
+    keys = ("stopped_repetition", "tool_args_repairs", "tool_loop_cuts")
+    return {key: sum(bool(s.get(key)) for s in stats) for key in keys}
 
 
 def _part(questions: list[Question], records: dict[str, dict]) -> dict:
@@ -152,7 +162,8 @@ def _row(model: str, s: dict | None) -> list[str]:
     memory, speed = s["memory"], s["speed"]
     machine = [
         "not measured" if memory["peak_bytes"] is None
-        else f"{_gib(memory['peak_bytes'])} ({_gib(memory['idle_bytes'])} before start)",
+        else f"{_gib(memory['peak_bytes'])} ({_gib(memory['idle_bytes'], '')} before start, "
+        f"{_gib(memory['peak_bytes'] - memory['idle_bytes'], '')} added)",
         "not measured" if memory["shared_peak_bytes"] is None else f"{memory['shared_peak_bytes'] / 1024**2:,.0f} MiB",
         f"{s['real_context']:,}",
     ]  # fmt: skip
@@ -180,8 +191,8 @@ def _accuracy(part: dict) -> str:
     return f"{share:.0%} ({part['correct']}/{part['total']}; {part['low'] * 100:.0f}–{part['high'] * 100:.0f}%)"
 
 
-def _gib(value: int) -> str:
-    return f"{value / 1024**3:.1f} GiB"
+def _gib(value: int, unit: str = " GiB") -> str:
+    return f"{value / 1024**3:.1f}{unit}"
 
 
 def _comparison(by_model: dict[str, dict]) -> list[str]:
@@ -215,6 +226,12 @@ def _run_notes(s: dict) -> list[str]:
         first = s["speed"]["first_token_s"]
         facts.append(f"first token after {first['median']:.1f} s ({first['low']:.1f}–{first['high']:.1f})")
     notes = [f"- {who}: {'; '.join(map(str, facts))}. [Raw answers](results/{s['run']}/)."]
+    if help_given := s.get("engine_help"):
+        notes.append(
+            f"- {who}: the engine stopped repetition in {help_given['stopped_repetition']} of {s['questions']} answers, "
+            f"filled in tool arguments in {help_given['tool_args_repairs']} and cut repeated tool calls in "
+            f"{help_given['tool_loop_cuts']}."
+        )
     if s["fit_reason"]:
         reason = re.sub(r"\s+", " ", s["fit_reason"]).replace("|", "/").replace("<", "&lt;")
         notes.append(f"- {who} at 32K: {reason[:300]}")
@@ -239,8 +256,7 @@ def published_runs(root: Path, mock: bool = False) -> list[Run]:
 
 
 def _freeze_number(run: Run) -> int:
-    number = re.search(r"-(\d+)$", run.manifest["identity"].get("freeze_tag") or "")
-    return int(number[1]) if number else 1
+    return freeze_number(run.manifest["identity"].get("freeze_tag"))
 
 
 def update_readme(root: Path) -> None:

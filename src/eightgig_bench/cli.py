@@ -11,7 +11,7 @@ from pathlib import Path
 import httpx
 from pynvml import NVMLError
 
-from .engines import make_engine
+from .engines import AlreadyRunning, make_engine, stop_leftover
 from .install import install
 from .locks import HashMismatch, load_locks
 from .monitor import NvmlReader, ScriptedReader
@@ -70,6 +70,8 @@ def check_disk(root: Path, weights: str) -> None:
 
 def run(root: Path, model: str | None, trial: bool) -> int:
     tag, reader = check_pc(root)
+    if stop_leftover(root / "work"):
+        print("Stopped an engine left over from a run that was cut off.")
     published = {m for m in MODELS for r in Run.all(root, m)
                  if r.manifest["identity"].get("freeze_tag") == tag and r.manifest["status"] in PUBLISHED}  # fmt: skip
     model = model or next_model(root, tag, trial)
@@ -162,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"The download stopped ({e}). Run the same command to continue it.")
     except subprocess.CalledProcessError as e:
         print(f"Setting up the engine failed: {' '.join(map(str, e.cmd))} ended with code {e.returncode}.")
-    except (Problem, NotFrozen, HashMismatch) as e:
+    except (Problem, NotFrozen, HashMismatch, AlreadyRunning) as e:
         print(e)
     return 2
 

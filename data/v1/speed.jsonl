@@ -1,0 +1,5 @@
+{"id": "speed_1", "number": 1, "part": "speed", "messages": [{"role": "user", "content": "Explain in about 400 words how a bicycle stays upright while it is moving."}], "tools": null, "gold": null, "meta": {}}
+{"id": "speed_2", "number": 2, "part": "speed", "messages": [{"role": "user", "content": "Write a short story of about 400 words about a lighthouse keeper who finds a letter in a bottle."}], "tools": null, "gold": null, "meta": {}}
+{"id": "speed_3", "number": 3, "part": "speed", "messages": [{"role": "user", "content": "Describe in about 400 words how bread dough rises, from mixing to baking."}], "tools": null, "gold": null, "meta": {}}
+{"id": "speed_4", "number": 4, "part": "speed", "messages": [{"role": "user", "content": "Write a Python function that merges overlapping date ranges, then explain it in about 400 words in total."}], "tools": null, "gold": null, "meta": {}}
+{"id": "speed_5", "number": 5, "part": "speed", "messages": [{"role": "user", "content": "Give about 400 words of practical advice to someone moving to a new city alone."}], "tools": null, "gold": null, "meta": {}}

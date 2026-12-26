@@ -1,0 +1,46 @@
+# Exact versions for v1. The runner refuses any file whose hash differs.
+
+[neutrino-2]
+title = "Neutrino-2"
+engine = "fermion"
+engine_version = "fermion-research 0.3.37"  # pinned with every dependency in engines/fermion/uv.lock
+
+[neutrino-2.weights]
+url = "https://huggingface.co/FermionResearch/Neutrino-2/resolve/8b242b071c7ff77d34a57c42deb4450d36ce7c27/neutrino-2-server.weights"
+name = "neutrino-2-server.weights"
+bytes = 4795427584
+sha256 = "6829da9862772172c0b299a882e1529d4fbdf615f32700a428912c63bdeac7be"
+
+[neutrino-2.sampling]
+temperature = 0.6
+reasoning_effort = "medium"
+thinking_budget = 4096
+
+["bonsai-2.5"]
+title = "Bonsai 2.5 27B"
+engine = "prism"
+engine_version = "PrismML llama.cpp prism-b12397-30256a2"
+
+["bonsai-2.5".weights]
+url = "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/resolve/28a7093cc25bc151cc2b284c5570f12ce343fdcf/Ternary-Bonsai-2.5-27B-PTQ1_0.gguf"
+name = "Ternary-Bonsai-2.5-27B-PTQ1_0.gguf"
+bytes = 5993834848
+sha256 = "929560ec9d37cf3cadd4b00cc87b51c570082a628dd830b4692dc0b2ed18dbbe"
+
+[["bonsai-2.5".engine_files]]
+url = "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12397-30256a2/llama-prism-b12397-30256a2-bin-win-cuda-13.3-x64.zip"
+name = "llama-prism-b12397-30256a2-bin-win-cuda-13.3-x64.zip"
+bytes = 224702509
+sha256 = "204a94955d4c2b00248f5dc404556a0c83b879184d7ec5238b9e30706cd24eb0"
+
+[["bonsai-2.5".engine_files]]
+url = "https://github.com/PrismML-Eng/llama.cpp/releases/download/prism-b12397-30256a2/cudart-llama-bin-win-cuda-13.3-x64.zip"
+name = "cudart-llama-bin-win-cuda-13.3-x64.zip"
+bytes = 390970417
+sha256 = "1462a050eb4c684921ba51dcc4cc488a036674c3e73e9945ee705b854808d03e"
+
+["bonsai-2.5".sampling]
+temperature = 1.0
+top_p = 0.95
+top_k = 20
+min_p = 0.0

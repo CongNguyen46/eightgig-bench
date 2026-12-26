@@ -1,0 +1,51 @@
+import argparse
+import csv
+from collections import defaultdict
+from pathlib import Path
+
+def read_orders(path):
+    with Path(path).open(newline="", encoding="utf-8") as handle:
+        for row in csv.DictReader(handle):
+            yield row["customer"], row["product"], int(row["quantity"]), float(row["price"])
+
+def totals_by_customer(orders):
+    totals = defaultdict(float)
+    for customer, _product, quantity, price in orders:
+        totals[customer] += quantity * price
+    return dict(totals)
+
+def most_popular(orders, limit=5):
+    counts = defaultdict(int)
+    for _customer, product, quantity, _price in orders:
+        counts[product] += quantity
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))
+    return ranked[:limit]
+
+def format_money(value):
+    if value < 0:
+        return "-" + format_money(-value)
+    return f"${value:,.2f}"
+
+def print_report(orders):
+    orders = list(orders)
+    if not orders:
+        print("No orders found.")
+        return
+    print("Spending by customer")
+    for customer, total in sorted(totals_by_customer(orders).items()):
+        print(f"  {customer:<20} {format_money(total):>12}")
+    print("Most popular products")
+    for product, count in most_popular(orders):
+        print(f"  {product:<20} {count:>12}")
+
+def main():
+    parser = argparse.ArgumentParser(description="Summarise a file of orders")
+    parser.add_argument("path", help="CSV file with customer, product, quantity and price")
+    parser.add_argument("--limit", type=int, default=5, help="how many products to list")
+    arguments = parser.parse_args()
+    if arguments.limit < 1:
+        parser.error("--limit must be at least 1")
+    print_report(read_orders(arguments.path))
+
+if __name__ == "__main__":
+    main()

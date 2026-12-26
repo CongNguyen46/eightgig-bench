@@ -168,8 +168,11 @@ downloads datasets at run time.
 - **Model parts in normal RAM:** an engine may itself keep part of a model off the card to fit. Fermion does this and
   says so when it starts. We save each engine's startup messages and show this in a note under the table. (Added on
   2026-12-26 after the first trial on the real card.)
-- **Spill into normal RAM:** Windows can silently move GPU data to system RAM, which hides an out-of-memory problem
-  and slows everything down. The runner reads the Windows "GPU Process Memory, Shared Usage" counter for the engine.
+- **Normal RAM used by the card:** Windows can silently move GPU data to system RAM, which hides an out-of-memory
+  problem and slows everything down. The runner reads the Windows "GPU Process Memory, Shared Usage" counter for the
+  engine, only while the model is answering. The counter can also include RAM the engine set aside on purpose, so the
+  table does not call it a spill. (Changed with the owner's approval on 2026-12-26: on the real card Neutrino-2 used
+  6 GB of it for about 20 seconds while loading, then a steady 1.4 GB.)
   If the counter is unavailable, the table says "not measured".
 - **Speed:** generation speed and time to first token, measured by our client on five fixed prompts, three times each
   after a warm-up. The median and range are published. Tokens differ between models, so this is described as speed of
@@ -232,9 +235,9 @@ passes, the full run starts without asking.
 - **Connection lost or engine crash:** restart the engine and retry that question once. If it fails again, it is
   recorded as an engine failure and counted as not correct. All restarts are shown.
 - **Fit check.** Each model gets one of three published outcomes at 32K:
-  - *fits*: runs the 26K trial prompt with no more than 512 MiB in normal RAM (or "spill not
+  - *fits*: runs the 26K trial prompt with no more than 512 MiB in normal RAM (or "not
     measured"). A small amount is normal, and the raw peak is always published;
-  - *spills*: runs, but uses more than 512 MiB of normal RAM. It continues at 32K and the slowdown is part of the result;
+  - *runs, partly in normal RAM*: runs, but uses more than 512 MiB of normal RAM. It continues at 32K and the slowdown is part of the result;
   - *does not fit*: fails to start, or runs out of memory in the trial. The runner tries 16K once. The main questions
     then run at 16K, and the table says so. If 16K also fails, the row reads "does not run".
     If the engine starts but gives less than 32K, the test continues at the size it gives, as long as that is at least
@@ -274,7 +277,7 @@ Manifests leave out the user name, computer name and personal folder paths.
 
 One row per model, generated from `summary.json`, never typed by hand.
 
-| Model | Fits at 32K? | Reasoning (95% range) | Tools (95% range) | Unfinished | Repetition | Peak GPU memory | Spilled to RAM | Real context | Long-context finds | Tokens/s |
+| Model | Fits at 32K? | Reasoning (95% range) | Tools (95% range) | Unfinished | Repetition | Peak GPU memory | Normal RAM used by the card | Real context | Long-context finds | Tokens/s |
 |---|---|---|---|---|---|---|---|---|---|---|
 | Neutrino-2 | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run |
 | Bonsai 2.5 27B | not run | not run | not run | not run | not run | not run | not run | not run | not run | not run |

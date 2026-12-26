@@ -146,13 +146,17 @@ class _Session:
         try:
             with (
                 keep_awake(),
-                Monitor(self.reader, lambda: self.engine.pids, self.run.path / "memory.csv", INTERVAL_S) as monitor,
+                Monitor(self.reader, self.answering_pids, self.run.path / "memory.csv", INTERVAL_S) as monitor,
             ):
                 self.monitor = monitor
                 self.steps(trial_only)
         finally:
             self.engine.stop()
             self.save_fit()
+
+    def answering_pids(self) -> list[int]:
+        """None while the engine loads: loading can use several GB of normal RAM for a few seconds."""
+        return self.engine.pids if self.info else []
 
     def steps(self, trial_only: bool) -> None:
         try:
@@ -266,7 +270,7 @@ class _Session:
         if not self.find_context():
             return False
         if self.idle > BUSY_BYTES and (memory_peaks(self.run)[1] or 0) > SPILL_BYTES:
-            raise TrialFailed(self.busy("it spilled into normal RAM"))
+            raise TrialFailed(self.busy("it used too much normal RAM"))
         questions = load_part("trial")
         for i, q in enumerate(questions, 1):
             if q.id not in self.done("trial"):

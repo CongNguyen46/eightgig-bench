@@ -24,10 +24,13 @@ TITLES = {k: m.title for k, m in load_locks(Path(__file__).parents[2] / "locks" 
 START, END = "<!-- results:start -->", "<!-- results:end -->"
 COLUMNS = (
     "Model", "Fits at 32K?", "Reasoning (95% range)", "Tools (95% range)", "Unfinished", "Repetition",
-    "Peak GPU memory", "Spilled to RAM", "Real context", "Long-context finds", "Tokens/s",
+    "Peak GPU memory", "Normal RAM used by the card", "Real context", "Long-context finds", "Tokens/s",
 )  # fmt: skip
 FIXED_NOTES = (
     "Speed and memory describe the model and its engine together. Both vendors' speed-up add-ons were off.",
+    '"Normal RAM used by the card" is the most that Windows counted while the model was answering. It can include RAM the '
+    "engine set aside on purpose and memory that Windows moved off a full card. The counter does not tell them apart. "
+    '"Partly in normal RAM" means more than 512 MiB.',
     "Fermion's engine watches for repetition and stops it. "
     "The repetition figure describes model and engine together.",
     "Fermion's engine also fills in missing required tool arguments and stops repeated tool calls. "
@@ -37,7 +40,7 @@ FIXED_NOTES = (
     f"Unfinished means the {MAX_TOKENS:,}-token limit was reached with no final answer. "
     "Every failure stays in the total as not correct.",
 )
-FITS = {"fits": "fits", "spills": "spills to RAM"}
+FITS = {"fits": "fits", "spills": "runs, partly in normal RAM"}
 
 
 class MockResultError(Exception):
@@ -255,10 +258,7 @@ def _run_notes(s: dict) -> list[str]:
             f"{help_given['tool_loop_cuts']}."
         )
     if s["in_ram"]:
-        notes.append(
-            f"- {who}: the engine kept {s['in_ram']} in normal RAM to fit the card. "
-            'This is not part of "Spilled to RAM", which counts what Windows moved.'
-        )
+        notes.append(f"- {who}: the engine kept {s['in_ram']} in normal RAM to fit the card.")
     if s["fit_reason"]:
         reason = re.sub(r"\s+", " ", s["fit_reason"]).replace("|", "/").replace("<", "&lt;")
         notes.append(f"- {who} at 32K: {reason[:300]}")

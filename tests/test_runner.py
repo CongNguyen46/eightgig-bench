@@ -1,4 +1,5 @@
 import json
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -369,3 +370,23 @@ def test_engine_messages_at_start_are_saved(tmp_path):
     (session,) = run.manifest["sessions"]
     assert "the experts of 2 of 24 layers stay in system memory" in session["startup_log"][0]
     assert str(tmp_path) not in json.dumps(session)
+
+
+def test_ram_used_only_while_loading_is_not_counted(tmp_path):
+    engine = make_engine("bonsai-2.5", LOCKS, tmp_path, fake_plan={"default": "correct"})
+    reader = ScriptedReader([GIB // 2], [0])
+    loading = []
+    reader.shared_bytes = lambda pids: 6 * GIB if loading else 100
+    real = engine.start
+
+    def slow_start(ctx):
+        loading.append(True)
+        info = real(ctx)
+        time.sleep(0.2)  # long enough for several readings
+        loading.clear()
+        return info
+
+    engine.start = slow_start
+    run = run_model(tmp_path, "bonsai-2.5", engine, reader, mock=True)
+    assert runner.memory_peaks(run)[1] == 100
+    assert run.manifest["fit"] == "fits"

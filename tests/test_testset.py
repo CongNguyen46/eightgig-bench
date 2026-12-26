@@ -138,3 +138,9 @@ def test_required_parameters_can_be_met():
         ((name, params),) = q.gold.items()
         tool = next(t["function"] for t in q.tools if t["function"]["name"] == name)
         assert set(params) <= set(tool["parameters"]["properties"]), q.id
+
+
+def test_question_with_a_contradictory_answer_was_replaced():
+    ids = [q.id for q in load_part("main")]
+    assert "live_multiple_303-131-2" not in ids
+    assert ids[45].startswith("live_multiple_")

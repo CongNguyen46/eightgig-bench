@@ -140,7 +140,7 @@ downloads datasets at run time.
 - No main question may exceed 8,000 tokens in either model's tokenizer, so all 300 still fit at a 16K context.
 - The 300 main prompts are identical for both models. Each engine applies its model's own chat format.
 - MMLU-Pro prompts list the options and ask for a last line of `Answer: X`. The scorer reads the last such line in the
-  visible answer, never the hidden thinking. A missing or malformed line counts as not correct and is counted
+  visible answer, never the hidden thinking. `Final Answer: X` and `Answer: X. text` also count. A missing or malformed line counts as not correct and is counted
   separately as "no usable answer".
 - Tool names and types are converted to the OpenAI format the same way for both (dots become underscores, `dict`
   becomes `object`, `float` becomes `number`). Our tool score is a BFCL subset, **not an official BFCL score**, and
@@ -157,8 +157,10 @@ downloads datasets at run time.
 - **Comparing the two:** both answer the same questions, so we use an exact McNemar test on each part. Unless
   p < 0.05, the README says "no clear difference".
 - **Unfinished answers:** the share that hit the token limit with no final answer.
-- **Repetition:** one rule of ours, applied to the saved thinking and answer of both models: the same 6-word sequence
-  at least 4 times within any 120 words. It is tested against hand-made examples and frozen before the real run.
+- **Repetition:** one rule of ours, applied to the saved thinking and answer of both models: the same words at least 4
+  times back to back, 24 words or more in total, in a block of 1 to 200 words that contains a letter. It misses loops
+  in which a word or number changes each time. (Changed with the owner's approval on 2026-12-26: the first rule, 6 words
+  4 times within 120 words, also flagged ordinary option-by-option reasoning.) It is tested against hand-made examples and frozen before the real run.
 - **Bad tool calls:** counted by type: wrong function, wrong arguments, invalid JSON, call when none was needed, no
   call when one was needed.
 - **Memory:** total GPU memory in use, read through NVIDIA's NVML library four times a second. We publish the idle
@@ -232,6 +234,8 @@ passes, the full run starts without asking.
   - *spills*: runs, but uses more than 512 MiB of normal RAM. It continues at 32K and the slowdown is part of the result;
   - *does not fit*: fails to start, or runs out of memory in the trial. The runner tries 16K once. The main questions
     then run at 16K, and the table says so. If 16K also fails, the row reads "does not run".
+    If the engine starts but gives less than 32K, the test continues at the size it gives, as long as that is at least
+    14,144 tokens (an 8,000-token question plus the answer), and the table shows that size.
 - **Different context sizes:** the two models are still compared on the 300 main questions, because all of them fit at
   16K. Long-context prompts that do not fit count as not found.
 - **Five questions in a row fail with engine errors:** stop and keep the data. The row reads "did not finish: N of

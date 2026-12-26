@@ -156,7 +156,8 @@ def _row(model: str, s: dict | None) -> list[str]:
     title = TITLES[model]
     if s is None:
         return [title] + ["not run"] * (len(COLUMNS) - 1)
-    fit = FITS.get(s["fit"], "does not fit" + ("; run at 16K" if s["status"] != "does_not_run" else ""))
+    run_at = "" if s["status"] == "does_not_run" else f"; run at {s['real_context']:,} tokens"
+    fit = FITS.get(s["fit"], "does not fit" + run_at)
     if s["status"] == "does_not_run":
         return [title, fit, "does not run"] + ["–"] * (len(COLUMNS) - 3)
     memory, speed = s["memory"], s["speed"]

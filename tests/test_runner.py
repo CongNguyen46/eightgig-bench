@@ -146,10 +146,35 @@ def check_16k(run):
     assert LONG_8K in {r["id"] for r in run.records()}
 
 
-def test_low_reported_context_falls_back_to_16k(tmp_path):
-    run = go(tmp_path, {"report_ctx": 16384})
-    check_16k(run)
+def test_shorter_real_context_is_used_as_it_is(tmp_path):
+    run = go(tmp_path, {"report_ctx": 30000})
+    m = run.manifest
+    assert (m["status"], m["fit"], m["context"], m["real_context"]) == ("complete", "does_not_fit", 32768, 30000)
+    assert "30000" in m["fit_reason"]
+    long = {r["id"]: r["score"]["failure"] for r in run.records() if r["phase"] == "long"}
+    assert Counter(long.values()) == {None: 10, "too_long": 5}
     assert LONG_26K not in {r["id"] for r in run.records()}
+
+
+def test_the_14336_tokens_seen_on_the_real_card_are_enough(tmp_path):
+    run = go(tmp_path, {"report_ctx": 14336})
+    m = run.manifest
+    assert (m["status"], m["fit"], m["real_context"]) == ("complete", "does_not_fit", 14336)
+    assert Counter(r["score"]["failure"] for r in run.records() if r["phase"] == "long") == {None: 5, "too_long": 10}
+
+
+def test_restart_asks_for_the_context_the_engine_gave_first(tmp_path):
+    go(tmp_path, {"report_ctx": 30000}, trial_only=True)
+    run = go(tmp_path)  # this time the engine could give more
+    assert run.manifest["status"] == "complete"
+    assert {s["real_context"] for s in run.manifest["sessions"]} == {30000}
+
+
+def test_shorter_context_is_no_verdict_while_other_programs_use_the_card(tmp_path):
+    engine = make_engine("neutrino-2", LOCKS, tmp_path, fake_plan={"report_ctx": 30000})
+    run = run_model(tmp_path, "neutrino-2", engine, ScriptedReader([2 * GIB], [0]), mock=True)
+    assert run.manifest["status"] == "trial_failed"
+    assert "other programs" in run.manifest["reason"]
 
 
 def test_start_failure_falls_back_to_16k(tmp_path):

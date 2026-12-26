@@ -18,5 +18,7 @@ Built by `tools/build_testset.py` with fixed seeds. The exact source files and t
 - Left out questions longer than 8,000 tokens for either model.
 - Left out tool questions whose published answer does not list exactly the parameters in the tool's own description, or
   has no published answer. Scoring those would measure a data problem, not the model.
+- Replaced BFCL question `live_multiple_303-131-2` with another one from the same file, drawn with a fixed seed. Its
+  published answer is the value `false`, but its own tool description only allows the text `"False"`.
 
 Prompt lengths for Bonsai 2.5 are counted with the tokenizer of Qwen3.8-27B, its stated base model.

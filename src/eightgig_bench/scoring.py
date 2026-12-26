@@ -11,7 +11,10 @@ from typing import Any
 
 from .models import Question, Reply, Score
 
-_LETTER = re.compile(r"^\W*answer\W*([A-J])\W*$", re.IGNORECASE | re.MULTILINE)
+# "Answer: C", also with "Final" before it, or with the option's text after "C." or "C)".
+_LETTER = re.compile(
+    r"^\W*(?:final\W+)?answer\W*([A-J])(?:\W*|[*_]*[.)][*_]*[ \t].*)$", re.IGNORECASE | re.MULTILINE
+)
 _NUMBER = re.compile(r"^\W*?answer[^\w\-]*(-?[^\w\-]*\d[\d,]*(?:\.\d+)?)\W*$", re.IGNORECASE | re.MULTILINE)
 _IGNORED = re.compile(r"[\s,./\-_*^'\"]")
 

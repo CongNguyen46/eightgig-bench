@@ -70,6 +70,10 @@ TYPES = {"dict": "object", "float": "number", "tuple": "array"}
 NAME = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 
+# Its published answer is the value false, but its own tool description only allows the text "False".
+FAULTY = "live_multiple_303-131-2"
+
+
 def rng(purpose: str) -> random.Random:
     return random.Random(f"{SEED}:{purpose}")
 
@@ -272,6 +276,10 @@ def main() -> None:
     none = sample("irrelevance", no_call_pool(), 42, counter)
     chosen += simple[:32] + multiple[:32] + none[:40]
     rng("order").shuffle(chosen)
+    used = {q["id"] for q in chosen + multiple}
+    # Swapped in place, so that every other question keeps its number and with it its seed.
+    (spare,) = sample("replacement", [q for q in call_pool("live_multiple") if q["id"] not in used], 1, counter)
+    chosen = [spare if q["id"] == FAULTY else q for q in chosen]
     write("main", chosen)
 
     write("trial", sample("gsm8k", maths_pool(), 20, counter) + simple[32:] + multiple[32:] + none[40:])

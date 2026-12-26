@@ -183,6 +183,9 @@ class _Session:
     # --- the engine ---
 
     def start(self, ctx: int) -> None:
+        if self.run.manifest.get("context_ok"):
+            # The engine may have given less than asked. Every restart must use that same size.
+            ctx = min(ctx, self.run.manifest["real_context"])
         print(f"Starting the engine with {ctx} tokens of context. This can take a few minutes.", flush=True)
         self.info = self.engine.start(ctx)
         expected = self.run.manifest.get("real_context", self.info.reported_ctx)
@@ -285,13 +288,13 @@ class _Session:
                 except EngineStartError:
                     self.info = None  # the first question tries again and records what happens
             return True
-        long_prompts = {q.meta["target"]: q for q in load_part(f"long-{m['model']}") if q.meta.get("trial")}
-        tries = ((FULL_CTX, FULL_CTX, long_prompts[26000]), (SMALL_CTX, SMALLEST_USEFUL_CTX, long_prompts[8000]))
-        for ctx, needed, q in tries:
+        for ctx in (FULL_CTX, SMALL_CTX):
             m |= {"context": ctx, "measured_from": round(time.time(), 2)}
             self.run.save()
-            problem = self.try_context(ctx, needed, q)
+            problem = self.try_context(ctx)
             if problem is None:
+                if self.info.reported_ctx < ctx:
+                    self.note_short_context(ctx)
                 m |= {"context_ok": True, "real_context": self.info.reported_ctx, "cache": self.info.reported_cache}
                 self.run.save()
                 return True
@@ -302,19 +305,29 @@ class _Session:
             print(f"  Did not work with {ctx} tokens of context: {problem}", flush=True)
         return False
 
+    def note_short_context(self, ctx: int) -> None:
+        given = f"the engine gave {self.info.reported_ctx} tokens of context when asked for {ctx}"
+        if self.idle > BUSY_BYTES:
+            raise TrialFailed(self.busy(given))
+        self.run.manifest.setdefault("fit_reason", given)
+        print(f"  {given[0].upper()}{given[1:]}. The test continues at that size.", flush=True)
+
     def busy(self, what: str) -> str:
         used = f"{self.idle / 1024**3:.1f} GB"
         return f"other programs were using {used} of GPU memory, so this is not a fair test. Close them. ({what})"
 
-    def try_context(self, ctx: int, needed: int, q: Question) -> str | None:
+    def try_context(self, ctx: int) -> str | None:
         try:
             self.start(ctx)
         except EngineStartError as e:
             if not e.memory:
                 raise TrialFailed(str(e)) from e
             return str(e)
-        if self.info.reported_ctx < needed:
+        if self.info.reported_ctx < SMALLEST_USEFUL_CTX:
             return f"the engine reports a real context of {self.info.reported_ctx} tokens"
+        prompts = [q for q in load_part(f"long-{self.run.manifest['model']}") if q.meta.get("trial")]
+        fitting = [q for q in prompts if q.meta["tokens"] + MAX_TOKENS <= self.info.reported_ctx]
+        q = max(fitting, key=lambda q: q.meta["tokens"])
         reply = ask(self.info.base_url, q, self.engine.sampling)
         self.save_answer(q, "trial", reply, self.engine.sampling)
         return f"the {q.meta['target']}-token prompt failed: {reply.error}" if reply.error else None
@@ -389,7 +402,7 @@ class _Session:
 
     def save_fit(self) -> None:
         m = self.run.manifest
-        if m.get("context") == SMALL_CTX and (m.get("context_ok") or m["status"] == "does_not_run"):
+        if m["status"] == "does_not_run" or (m.get("context_ok") and m["real_context"] < FULL_CTX):
             m["fit"] = "does_not_fit"
         elif m.get("context_ok"):
             spilled = (memory_peaks(self.run)[1] or 0) > SPILL_BYTES

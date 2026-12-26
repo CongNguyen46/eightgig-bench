@@ -210,7 +210,7 @@ def test_runs_from_different_freezes_are_not_mixed(root):
 def test_different_context_is_visible(root):
     save(root, fit="does_not_fit", context=16384, real_context=16384, fit_reason="no memory")
     cells = row(table(root), "Neutrino-2")
-    assert cells[1] == "does not fit; run at 16K"
+    assert cells[1] == "does not fit; run at 16,384 tokens"
     assert cells[8] == "16,384"
 
 

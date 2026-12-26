@@ -45,8 +45,8 @@ the same command again for the other model. If anything interrupts it, the same 
 - **Reasoning:** 196 multiple choice questions, 14 from each of 14 subjects of MMLU-Pro.
 - **Tools:** 104 questions from BFCL. In 64 the model should call the right function with the right arguments. In 40 it
   should not call anything.
-- **Unfinished answers and repetition**, over the same 300 questions. An answer repeats when the same six words in a row
-  appear at least four times within 120 words.
+- **Unfinished answers and repetition**, over the same 300 questions. An answer repeats when the same words
+  come at least four times back to back, for 24 words or more. Loops that change a word or number each time are missed.
 - **Long context:** finding one planted fact in 15 texts of about 8,000, 16,000 and 26,000 tokens.
 - **Memory:** the highest total GPU memory in use, and how much Windows moved into normal RAM. More than 512 MiB counts as
   spilling.
@@ -56,8 +56,8 @@ Every percentage comes with its count and a 95% Wilson range. The two models are
 the table only names a leader when p is below 0.05.
 
 Both models get the same limits: 32,768 tokens of context, a 4-bit cache, up to 4,096 tokens of thinking and 6,144 tokens
-for the whole answer. Sampling follows each vendor's recommendation. If a model does not fit at 32K, it is tested at 16K and
-the table says so.
+for the whole answer. Sampling follows each vendor's recommendation. If a model does not fit at 32K, it is tested at 16K, or
+at the smaller size its engine gives, and the table says so.
 
 ## Limits
 

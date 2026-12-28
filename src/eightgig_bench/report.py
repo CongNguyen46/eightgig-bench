@@ -12,7 +12,7 @@ from .client import MAX_TOKENS
 from .locks import HashMismatch, load_locks
 from .models import Question, Reply, ToolCall
 from .repetition import has_repetition
-from .runner import memory_peaks
+from .runner import memory_before_start, memory_peaks
 from .scoring import score
 from .stats import mcnemar_exact, wilson
 from .store import Run, freeze_number, results_dir
@@ -138,7 +138,7 @@ def _part(questions: list[Question], records: dict[str, dict]) -> dict:
 
 def _memory(run: Run) -> dict:
     used, shared = memory_peaks(run)
-    return {"idle_bytes": run.manifest.get("idle_bytes"), "peak_bytes": used, "shared_peak_bytes": shared}
+    return {"idle_bytes": memory_before_start(run), "peak_bytes": used, "shared_peak_bytes": shared}
 
 
 def _speed(run: Run) -> dict | None:

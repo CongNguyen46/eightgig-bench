@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import ctypes
 import json
+import math
 import platform
 import sys
 import time
 from contextlib import contextmanager
 from dataclasses import asdict
+from datetime import datetime
 from importlib.metadata import version
 from pathlib import Path
 
@@ -30,6 +32,7 @@ REPEATS = 5
 FAILURES_IN_A_ROW = 5
 BUSY_BYTES = 1024**3
 INTERVAL_S = 0.25
+PAUSE_S = 10  # no memory reading for this long means the runner was not running
 
 REPO = Path(__file__).parents[2]
 
@@ -104,24 +107,48 @@ def keep_awake():
 
 def memory_peaks(run: Run) -> tuple[int | None, int | None]:
     """Highest total GPU memory and shared memory since the engine first started at the context it ended up using."""
+    rows = _counted(run)
+    return max((r[1] for r in rows), default=None), max((r[2] for r in rows if r[2] is not None), default=None)
+
+
+def memory_before_start(run: Run) -> int | None:
+    """GPU memory in use just before the start that reached the highest use.
+
+    A run can be started several times, and the manifest keeps only the figure of the first start. Each start writes one
+    reading before it loads the engine, so a start is a reading after a pause, with an engine start before the next one.
+    """
+    if not (counted := _counted(run)):
+        return run.manifest.get("idle_bytes")
+    rows = _memory_log(run)
+    ready = [datetime.fromisoformat(s["started_at"]).timestamp() for s in run.manifest["sessions"] if "started_at" in s]
+    after_pause = [r for i, r in enumerate(rows) if i == 0 or r[0] - rows[i - 1][0] > PAUSE_S]
+    ends = [r[0] for r in after_pause[1:]] + [math.inf]
+    starts = [r for r, end in zip(after_pause, ends, strict=True) if any(int(r[0]) <= t < end for t in ready)]
+    peak_time = max(counted, key=lambda r: r[1])[0]
+    before = [r[1] for r in starts if r[0] <= peak_time]
+    return before[-1] if before else run.manifest.get("idle_bytes")
+
+
+def _counted(run: Run) -> list[tuple[float, int, int | None]]:
     since = run.manifest.get("measured_from", 0)
-    used, shared = [], []
+    return [r for r in _memory_log(run) if r[0] >= since]
+
+
+def _memory_log(run: Run) -> list[tuple[float, int, int | None]]:
+    """Time, GPU memory and shared memory of every whole reading."""
     path = run.path / "memory.csv"
     if not path.exists():
-        return None, None
+        return []
+    rows = []
     for line in path.read_text(encoding="utf-8").splitlines()[1:]:
         cells = line.split(",")
         if len(cells) != 3 or not cells[1]:
             continue  # cut off by a crash
         try:
-            if float(cells[0]) < since:
-                continue
-            used.append(int(cells[1]))
-            if cells[2]:
-                shared.append(int(cells[2]))
+            rows.append((float(cells[0]), int(cells[1]), int(cells[2]) if cells[2] else None))
         except ValueError:
             continue
-    return max(used, default=None), max(shared, default=None)
+    return rows
 
 
 class _Session:

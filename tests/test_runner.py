@@ -346,7 +346,8 @@ def test_no_fit_verdict_while_other_programs_use_the_card(tmp_path, problem):
 
 
 def test_no_spill_verdict_while_other_programs_use_the_card(tmp_path):
-    engine = make_engine("neutrino-2", LOCKS, tmp_path, fake_plan={})
+    # Like a real card, take long enough over the long prompt for a memory reading to happen while it answers.
+    engine = make_engine("neutrino-2", LOCKS, tmp_path, fake_plan={LONG_26K: "slow"})
     reader = ScriptedReader([2 * GIB], [SPILL_BYTES + 1])
     run = run_model(tmp_path, "neutrino-2", engine, reader, mock=True)
     assert run.manifest["status"] == "trial_failed"

@@ -1,0 +1,124 @@
+{
+  "mock": false,
+  "model": "neutrino-2",
+  "status": "complete",
+  "attempt": 1,
+  "started_at": "2026-12-26T15:45:40Z",
+  "restarts": 0,
+  "sessions": [
+    {
+      "started_at": "2026-12-26T15:50:19Z",
+      "command": [
+        "../engines/fermion/.venv/Scripts/fermion.exe",
+        "serve",
+        "neutrino-2",
+        "--ctx",
+        "32768",
+        "--kv",
+        "compact",
+        "--parallel",
+        "1",
+        "--no-spec",
+        "--effort",
+        "medium",
+        "--port",
+        "62074"
+      ],
+      "real_context": 14336,
+      "cache": "balanced",
+      "load_s": 30.1,
+      "startup_log": [
+        "[neutrino-2] NVIDIA GeForce RTX 5060: the experts of 2 of 24 layers stay in system memory to fit GPU memory (same output, slower decode).",
+        "[neutrino-2] NVIDIA GeForce RTX 5060: context set to 14,336 tokens to fit GPU memory (asked 32,768).",
+        "[fermion] Neutrino-2 ready · Fermion-KV 4-bit (GPU) · 14K ctx · off",
+        "[fermion] Studio UI  : http://127.0.0.1:62074/",
+        "[fermion] OpenAI API : http://127.0.0.1:62074/v1"
+      ]
+    },
+    {
+      "started_at": "2026-12-26T15:53:59Z",
+      "command": [
+        "../engines/fermion/.venv/Scripts/fermion.exe",
+        "serve",
+        "neutrino-2",
+        "--ctx",
+        "14336",
+        "--kv",
+        "compact",
+        "--parallel",
+        "1",
+        "--no-spec",
+        "--effort",
+        "medium",
+        "--port",
+        "55869"
+      ],
+      "real_context": 14336,
+      "cache": "balanced",
+      "load_s": 24.8,
+      "startup_log": [
+        "[neutrino-2] NVIDIA GeForce RTX 5060: the experts of 2 of 24 layers stay in system memory to fit GPU memory (same output, slower decode).",
+        "[fermion] Neutrino-2 ready · Fermion-KV 4-bit (GPU) · 14K ctx · off",
+        "[fermion] Studio UI  : http://127.0.0.1:55869/",
+        "[fermion] OpenAI API : http://127.0.0.1:55869/v1"
+      ]
+    }
+  ],
+  "identity": {
+    "freeze_tag": "v1-freeze-2",
+    "commit": "93fc6c008080892e99c69a679a57b6e12a2ab0a7",
+    "testset_sha256": "fc0a70ca6f7d303710e96b08de15039327fb6009a60c4181189de4ce11b2854a",
+    "weights_sha256": "6829da9862772172c0b299a882e1529d4fbdf615f32700a428912c63bdeac7be",
+    "engine_version": "fermion-research 0.3.37",
+    "engine_sha256": [
+      "bf3c325d16ee309b60291e05957c4de9ff271170ed5bfd8146129043705d1ff1"
+    ],
+    "settings": {
+      "requested_context": 32768,
+      "max_tokens": 6144,
+      "seed": "20261226 + question number",
+      "sampling": {
+        "temperature": 0.6,
+        "reasoning_effort": "medium",
+        "thinking_budget": 4096
+      },
+      "command": [
+        "../engines/fermion/.venv/Scripts/fermion.exe",
+        "serve",
+        "neutrino-2",
+        "--ctx",
+        "32768",
+        "--kv",
+        "compact",
+        "--parallel",
+        "1",
+        "--no-spec",
+        "--effort",
+        "medium",
+        "--port",
+        "0"
+      ]
+    },
+    "gpu": "NVIDIA GeForce RTX 5060",
+    "gpu_total_bytes": 8546942976,
+    "driver": "621.24",
+    "system": "Windows 10.0.26300",
+    "python": "3.12.16",
+    "runner": "1.0.0"
+  },
+  "idle_bytes": 1258352640,
+  "updated_at": "2026-12-26T17:02:29Z",
+  "context": 32768,
+  "measured_from": 1798300188.97,
+  "fit_reason": "the engine gave 14336 tokens of context when asked for 32768",
+  "context_ok": true,
+  "real_context": 14336,
+  "cache": "balanced",
+  "repeat": {
+    "asked": 5,
+    "matched": 5
+  },
+  "trial_passed": true,
+  "fit": "does_not_fit",
+  "finished_at": "2026-12-26T17:02:29Z"
+}
